@@ -15,7 +15,7 @@ import { AuthenticationError } from './model/AuthenticationError.js'
 import { AppType, DataMode } from './domain/enums.js'
 import { getDateForHistoryData, getFormattedTimestamp, getTimezoneForHistoryData } from './domain/helper.js'
 import { HistoryDataResponse } from './model/HistoryData.js'
-import { OAUTH_BASE_URL, OAuthClient, RefreshErrorCallback, TokenChangeCallback } from './OAuthClient.js'
+import { BrowserLogin, OAUTH_BASE_URL, OAuthClient, RefreshErrorCallback, TokenChangeCallback } from './OAuthClient.js'
 import { getBaseRequestHeaders } from './domain/apiHelper.js'
 import { promises } from 'dns'
 import { DEFAULT_APP_VERSION } from './domain/appVersion.js'
@@ -83,6 +83,26 @@ export class ComfortCloudClient {
       this.handleError(error)
     }
     return ''
+  }
+
+  /** Prepares a login the user completes in a browser, needed for accounts with SMS verification. */
+  startBrowserLogin(): BrowserLogin {
+    return this.oauthClient.startBrowserLogin()
+  }
+
+  /**
+   * Finishes a login prepared with `startBrowserLogin`. Only fetches the tokens (see `onTokenChange`);
+   * pass the refresh token to `login` to open the Comfort Cloud session.
+   *
+   * @returns the refresh token
+   */
+  async completeBrowserLogin(login: BrowserLogin, callbackUrl: string): Promise<string> {
+    try {
+      await this.oauthClient.completeBrowserLogin(login, callbackUrl)
+    } catch (error) {
+      this.handleError(error)
+    }
+    return this.oauthClient.tokenRefresh
   }
 
   private async getClientId(token: string): Promise<string> {

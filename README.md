@@ -40,6 +40,22 @@ await client.login(username, password)
 
 Login to Panasonic Comfort Cloud with username and password will return a random token. This token is stored internally in a variable and sent with every request.
 
+### Login with SMS verification
+
+If the account requires SMS verification, `login(username, password)` fails with `InteractiveLoginRequiredError`. Log in once in a browser and use the refresh token from then on:
+
+```js
+const login = client.startBrowserLogin()
+console.log(login.url) // open in a browser and log in, including the SMS code
+
+// The browser cannot open the final panasonic-iot-cfc://... address.
+// Copy it from the developer tools (console or network tab) within a few minutes.
+const refreshToken = await client.completeBrowserLogin(login, callbackUrl)
+await client.login(username, password, refreshToken)
+```
+
+Refresh tokens rotate, so store every new one reported through `onTokenChange` (see below).
+
 ### App version and platform
 
 The API only accepts the **current** app version of the platform sent in `X-APP-TYPE`. iOS and Android versions can differ (e.g. iOS 5.1.1 while Android is still 5.1.0), so pass the version together with the matching platform:
@@ -81,6 +97,7 @@ client.dispose()
 | Error | When |
 | --- | --- |
 | `AuthenticationError` | The Panasonic OAuth login failed (wrong credentials, invalid refresh token). `httpCode` is the HTTP status, `code` is always `-1`, the message contains the server's description. |
+| `InteractiveLoginRequiredError` | Panasonic requires another login step, usually SMS verification. Extends `AuthenticationError`. |
 | `TokenExpiredError` | Comfort Cloud code 4100, log in again. |
 | `AppVersionRejectedError` | Comfort Cloud code 4106, app version/platform not accepted. |
 | `ServiceError` | Any other Comfort Cloud error (`code` is the Comfort Cloud code or `-1`). All errors above extend it. |

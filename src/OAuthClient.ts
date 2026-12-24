@@ -3,6 +3,7 @@ import crypto from 'crypto'
 import { wrapper } from 'axios-cookiejar-support'
 import { CookieJar } from 'tough-cookie'
 import * as cheerio from 'cheerio'
+import { InteractiveLoginRequiredError } from './model/InteractiveLoginRequiredError.js'
 
 declare module 'axios' {
   interface CreateAxiosDefaults {
@@ -13,6 +14,16 @@ declare module 'axios' {
 
 export type TokenChangeCallback = (tokens: { token: string, refreshToken: string }) => void
 export type RefreshErrorCallback = (error: unknown) => void
+
+/** A login the user completes in a browser, e.g. because the account requires SMS verification. */
+export interface BrowserLogin {
+  /** Address to open in the browser. */
+  url: string
+  /** PKCE secret, needed to redeem the callback. Must not leave the application. */
+  codeVerifier: string
+  /** Random value the callback has to repeat. */
+  state: string
+}
 
 const AUTO_REFRESH_INTERVAL_MS = 86300000
 export const OAUTH_BASE_URL = 'https://authglb.digital.panasonic.com'
@@ -68,18 +79,57 @@ export class OAuthClient {
       
       const loginLocation = await this.loginCallback(parameters)
  
-      const code = await this.loginRedirect(loginLocation)
-      if(code == undefined)
-        throw new Error('code is null.')
+      // without a redirect carrying the code, Panasonic wants another step such as SMS verification
+      const code = loginLocation ? await this.loginRedirect(loginLocation) : null
+      if (!code)
+        throw new InteractiveLoginRequiredError()
 
-      const [token, tokenRefresh] = await this.getNewToken(code, codeVerifier)
-      this.tokenRefresh = tokenRefresh
-      this.token = token
-      this.notifyTokenChange()
+      return this.redeemCode(code, codeVerifier)
+  }
 
-      this.scheduleAutoRefresh()
+  /** Prepares a login in the browser. Finish it with `completeBrowserLogin`. */
+  public startBrowserLogin(): BrowserLogin {
+    const codeVerifier = crypto.randomBytes(32).toString('base64url')
+    const state = crypto.randomBytes(16).toString('base64url')
+    const url = new URL('/authorize', this.BASE_URL)
+    url.search = new URLSearchParams(this.getAuthorizeParameters(codeVerifier, state)).toString()
+    return { url: url.toString(), codeVerifier, state }
+  }
 
-      return token
+  /**
+   * Redeems the address the browser was redirected to at the end of the login.
+   *
+   * @param login value returned by `startBrowserLogin`
+   * @param callbackUrl the full `panasonic-iot-cfc://...` address
+   */
+  public async completeBrowserLogin(login: BrowserLogin, callbackUrl: string): Promise<string> {
+    let callback: URL
+    try {
+      callback = new URL(callbackUrl.trim())
+    } catch {
+      throw new Error('The callback address is not a valid URL.')
+    }
+    const expected = new URL(this.REDIRECT_URL)
+    if (callback.protocol !== expected.protocol || callback.host !== expected.host || callback.pathname !== expected.pathname)
+      throw new Error(`The callback address must start with ${this.REDIRECT_URL}.`)
+    if (callback.searchParams.get('state') !== login.state)
+      throw new Error('The callback address belongs to a different login.')
+    const code = callback.searchParams.get('code')
+    if (!code)
+      throw new Error(callback.searchParams.get('error_description') ?? 'The callback address contains no code.')
+
+    return this.redeemCode(code, login.codeVerifier)
+  }
+
+  private async redeemCode(code: string, codeVerifier: string): Promise<string> {
+    const [token, tokenRefresh] = await this.getNewToken(code, codeVerifier)
+    this.tokenRefresh = tokenRefresh
+    this.token = token
+    this.notifyTokenChange()
+
+    this.scheduleAutoRefresh()
+
+    return token
   }
 
   public stopAutoRefresh(): void {
@@ -120,29 +170,29 @@ export class OAuthClient {
     }
   }
 
+  private getAuthorizeParameters(codeVerifier: string, state: string): Record<string, string> {
+    return {
+      scope: 'openid offline_access comfortcloud.control a2w.control',
+      audience: `https://digital.panasonic.com/${this.CLIENT_ID}/api/v1/`,
+      protocol: 'oauth2',
+      response_type: 'code',
+      code_challenge: crypto.createHash('sha256').update(codeVerifier, 'utf8').digest('base64url'),
+      code_challenge_method: 'S256',
+      auth0Client: this.OAUTH_CLIENT_ID,
+      client_id: this.CLIENT_ID,
+      redirect_uri: this.REDIRECT_URL,
+      state,
+    }
+  }
+
   private async authorize(codeVerifier: string): Promise<[string, string]> {
     let location: string = ''
     let state: string | null = ''
     const randomState = this.generateRandomString(20)
-    const hash = crypto.createHash('sha256').update(codeVerifier, 'utf8').digest()
-    const base64String = Buffer.from(hash).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
-    const codeChallenge: string = base64String
-    
     const response = await this.oauthClient.get(
       '/authorize',
       {
-        params : {
-          scope: 'openid offline_access comfortcloud.control a2w.control',
-          audience: `https://digital.panasonic.com/${this.CLIENT_ID}/api/v1/`,
-          protocol: 'oauth2',
-          response_type: 'code',
-          code_challenge: codeChallenge,
-          code_challenge_method: 'S256',
-          auth0Client: this.OAUTH_CLIENT_ID,
-          client_id: this.CLIENT_ID,
-          redirect_uri: this.REDIRECT_URL,
-          state: randomState,
-        },
+        params: this.getAuthorizeParameters(codeVerifier, randomState),
         validateStatus: status => (status >= 200 && status < 300) || status === 302,
       }
     )
@@ -265,7 +315,8 @@ export class OAuthClient {
       return null
 
     this.token = response.data.access_token
-    this.tokenRefresh = response.data.refresh_token
+    // the server only sends a refresh token when it rotates it
+    this.tokenRefresh = response.data.refresh_token ?? tokenRefresh
     this.notifyTokenChange()
 
     this.scheduleAutoRefresh()
@@ -302,6 +353,8 @@ export class OAuthClient {
 
   getQuerystringParameterFromHeaderEntryUrl(response: AxiosResponse, headerEntry: string, querystringParameter: string, baseUrl: string): string | null {
     const headerEntryValue = response.headers[headerEntry]
+    if (!headerEntryValue)
+      return null
     const parsedUrl = new URL(headerEntryValue.startsWith('/') ? baseUrl + headerEntryValue : headerEntryValue)
     const params = new URLSearchParams(parsedUrl.search)
     return params.get(querystringParameter) || null

@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Login through the browser for accounts with SMS verification: `ComfortCloudClient.startBrowserLogin()` returns the address to open, `completeBrowserLogin()` redeems the callback address and returns the refresh token for `login()`.
+- `InteractiveLoginRequiredError` (extends `AuthenticationError`), thrown when Panasonic requires an additional step after username and password. Previously this failed with `code is null.`.
+
+### Fixed
+- The refresh token is kept when the server does not send a new one.
+
 ## [3.0.0] - 2026-10-25
 
 ### Changed
