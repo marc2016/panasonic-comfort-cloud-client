@@ -23,7 +23,7 @@ export enum AirSwingLR {
   Left = 0,
   LeftMid = 4,
   Mid = 2,
-  RightMid = 3,
+  RightMid = 5,
   Right = 1,
 }
 
