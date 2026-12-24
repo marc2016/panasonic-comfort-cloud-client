@@ -101,6 +101,18 @@ const groups = await client.getGroups()
 const device = await comfortCloudClient.getDevice(guid)
 ```
 
+### Readable JSON output
+
+By default `JSON.stringify` of a group or device returns the numeric values of the API. Set `outputMode` to `pretty` before fetching to get property names and enum keys instead:
+
+```js
+client.outputMode = 'pretty'
+const device = await client.getDevice(guid)
+JSON.stringify(device) // {"guid":"...","operate":"On","operationMode":"Heat","fanSpeed":"Auto",...}
+```
+
+The properties themselves (e.g. `device.operate`) stay numeric in both modes.
+
 ### Writable properties of device
 
 ```js
@@ -128,6 +140,8 @@ device.airSwingUD = AirSwingUD.Mid
 device.airSwingLR = AirSwingLR.Mid
 device.fanAutoMode = FanAutoMode.AirSwingAuto
 device.fanSpeed = FanSpeed.Auto
+// enum properties also accept the enum key; unknown keys are ignored
+device.operationMode = 'Heat'
 
 // use parameter setter to send specific properties or use the device setter to send all parameter
 await comfortCloudClient.setParameters(device.guid, device.parameters)

@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `ComfortCloudClient.outputMode`: set to `'pretty'` to serialize groups and devices to JSON with readable property names and enum keys. The default `'raw'` keeps the previous output (#19, thanks @lostfields).
+- Enum properties of `Device` can also be set with the enum key, e.g. `device.operationMode = 'Heat'` (#19).
+
+### Fixed
+- CLI "Get device" prints the device as JSON.
+- Vulnerable transitive dependency `tmp` removed by updating `@inquirer/prompts` to 8.x (#27, thanks @rafipiccolo).
+
 ## [3.0.0] - 2026-10-25
 
 ### Changed
