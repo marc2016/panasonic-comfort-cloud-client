@@ -8,6 +8,7 @@ import { ServiceError } from './model/ServiceError.js'
 import { Device } from './model/Device.js'
 import { Group } from './model/Group.js'
 import { Parameters } from './model/Parameters.js'
+import { OutputMode } from './model/OutputMode.js'
 import { TokenExpiredError } from './model/TokenExpiredError.js'
 import { AdapterCommunicationError } from './model/AdapterCommunicationError.js'
 import { AppVersionRejectedError } from './model/AppVersionRejectedError.js'
@@ -37,6 +38,8 @@ export class ComfortCloudClient {
 
   private clientId: string = ''
 
+  /** JSON output of the groups and devices returned by this client. */
+  public outputMode: OutputMode = 'raw'
 
   constructor(appVersion?: string, appType: AppType = AppType.ANDROID, options?: { onTokenChange?: TokenChangeCallback, onRefreshError?: RefreshErrorCallback }) {
     this._appVersion = appVersion || this.defaultAppVersion
@@ -123,9 +126,11 @@ export class ComfortCloudClient {
             const retDevice = device.parameters;
             retDevice.guid = device.deviceGuid || null;
             retDevice.name = device.deviceName || null;
-            return retDevice
+            return this.outputMode === 'raw'
+              ? retDevice
+              : new Device(retDevice.guid, retDevice.name, retDevice, this.outputMode)
           }).filter(d => d); // filter nulls
-          return new Group(element.groupId, element.groupName, devices)
+          return new Group(element.groupId, element.groupName, devices, this.outputMode)
         })
         return groups
       }
@@ -150,7 +155,7 @@ export class ComfortCloudClient {
       )
       if (response.status == 200) {
         const responseData = response.data
-        const retDevice = new Device('', '')
+        const retDevice = new Device('', '', {}, this.outputMode)
         _.assign(retDevice, responseData.parameters)
 
         retDevice.guid = id
