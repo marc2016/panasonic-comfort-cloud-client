@@ -5,10 +5,13 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Login through the browser for accounts with SMS verification: `ComfortCloudClient.startBrowserLogin()` returns the address to open, `completeBrowserLogin()` redeems the callback address and returns the refresh token for `login()`.
+- `InteractiveLoginRequiredError` (extends `AuthenticationError`), thrown when Panasonic requires an additional step after username and password. Previously this failed with `code is null.`.
 - `ComfortCloudClient.outputMode`: set to `'pretty'` to serialize groups and devices to JSON with readable property names and enum keys. The default `'raw'` keeps the previous output (#19, thanks @lostfields).
 - Enum properties of `Device` can also be set with the enum key, e.g. `device.operationMode = 'Heat'` (#19).
 
 ### Fixed
+- The refresh token is kept when the server does not send a new one.
 - `AirSwingLR.RightMid` is now `5` instead of `3`, matching the value the API returns (#21).
 - CLI "Get device" prints the device as JSON.
 - Vulnerable transitive dependency `tmp` removed by updating `@inquirer/prompts` to 8.x (#27, thanks @rafipiccolo).
