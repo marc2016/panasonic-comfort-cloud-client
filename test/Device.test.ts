@@ -86,4 +86,14 @@ describe('Device Model Tests', () => {
     expect(device.guid).toBe('new-guid')
     expect(device.name).toBe('New Name')
   })
+
+  test('should use the API value 5 for AirSwingLR.RightMid', () => {
+    const device = new Device('guid', 'name', {}, 'pretty')
+    device.airSwingLR = 'RightMid'
+
+    expect(device.parameters.airSwingLR).toBe(5)
+
+    device.airSwingLR = 5
+    expect(device.toJSON().airSwingLR).toBe('RightMid')
+  })
 })

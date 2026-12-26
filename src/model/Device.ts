@@ -11,6 +11,7 @@ import {
   NanoeMode
 } from '../domain/enums.js'
 import { Parameters } from './Parameters.js'
+import { OutputMode } from './OutputMode.js'
 
 /*
 {
@@ -55,6 +56,8 @@ import { Parameters } from './Parameters.js'
                 }
 */
 
+type ClassProperties<T> = Partial<Record<keyof T, string | number | boolean>>
+
 export class Device {
   private _guid: string
   private _name: string
@@ -72,12 +75,17 @@ export class Device {
   private _iAuto = 0
   private _airDirection = 0
   private _ecoFunctionData = 0
-  private _insideTemperature = 0
-  private _outTemperature = 0
+  private _insideTemperature?: number
+  private _outTemperature?: number
+  private _outputMode!: OutputMode
 
-  constructor(guid: string, name: string) {
+  constructor(guid: string, name: string, parameters: Partial<Device> | Partial<ClassProperties<Device>> = {}, outputMode: OutputMode = 'raw') {
     this._guid = guid
     this._name = name
+    // not enumerable, so it does not show up in spreads or in the raw JSON output
+    Object.defineProperty(this, '_outputMode', { value: outputMode, enumerable: false })
+
+    Object.assign(this, parameters)
   }
 
   public get parameters(): Parameters {
@@ -211,16 +219,26 @@ export class Device {
    * Setter operate
    * @param {Power} value
    */
-  public set operate(value: Power) {
-    this._operate = value
+  public set operate(value: Power | keyof typeof Power) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, Power))
+        this._operate = Power[value]
+    } else {
+      this._operate = value
+    }
   }
 
   /**
    * Setter operationMode
    * @param {OperationMode} value
    */
-  public set operationMode(value: OperationMode) {
-    this._operationMode = value
+  public set operationMode(value: OperationMode | keyof typeof OperationMode) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, OperationMode))
+        this._operationMode = OperationMode[value]
+    } else {
+      this._operationMode = value
+    }
   }
 
   /**
@@ -235,40 +253,65 @@ export class Device {
    * Setter fanSpeed
    * @param {FanSpeed} value
    */
-  public set fanSpeed(value: FanSpeed) {
-    this._fanSpeed = value
+  public set fanSpeed(value: FanSpeed | keyof typeof FanSpeed) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, FanSpeed))
+        this._fanSpeed = FanSpeed[value]
+    } else {
+      this._fanSpeed = value
+    }
   }
 
   /**
    * Setter fanAutoMode
    * @param {FanAutoMode} value
    */
-  public set fanAutoMode(value: FanAutoMode) {
-    this._fanAutoMode = value
+  public set fanAutoMode(value: FanAutoMode | keyof typeof FanAutoMode) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, FanAutoMode))
+        this._fanAutoMode = FanAutoMode[value]
+    } else {
+      this._fanAutoMode = value
+    }
   }
 
   /**
    * Setter airSwingLR
    * @param {AirSwingLR} value
    */
-  public set airSwingLR(value: AirSwingLR) {
-    this._airSwingLR = value
+  public set airSwingLR(value: AirSwingLR | keyof typeof AirSwingLR) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, AirSwingLR))
+        this._airSwingLR = AirSwingLR[value]
+    } else {
+      this._airSwingLR = value
+    }
   }
 
   /**
    * Setter airSwingUD
    * @param {AirSwingUD} value
    */
-  public set airSwingUD(value: AirSwingUD) {
-    this._airSwingUD = value
+  public set airSwingUD(value: AirSwingUD | keyof typeof AirSwingUD) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, AirSwingUD))
+        this._airSwingUD = AirSwingUD[value]
+    } else {
+      this._airSwingUD = value
+    }
   }
 
   /**
    * Setter ecoMode
    * @param {EcoMode} value
    */
-  public set ecoMode(value: EcoMode) {
-    this._ecoMode = value
+  public set ecoMode(value: EcoMode | keyof typeof EcoMode) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, EcoMode))
+        this._ecoMode = EcoMode[value]
+    } else {
+      this._ecoMode = value
+    }
   }
 
   /**
@@ -283,8 +326,13 @@ export class Device {
    * Setter nanoe
    * @param {NanoeMode} value
    */
-  public set nanoe(value: NanoeMode) {
-    this._nanoe = value
+  public set nanoe(value: NanoeMode | keyof typeof NanoeMode) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, NanoeMode))
+        this._nanoe = NanoeMode[value]
+    } else {
+      this._nanoe = value
+    }
   }
 
   /**
@@ -299,8 +347,13 @@ export class Device {
    * Setter actualNanoe
    * @param {NanoeMode} value
    */
-  public set actualNanoe(value: NanoeMode) {
-    this._actualNanoe = value
+  public set actualNanoe(value: NanoeMode | keyof typeof NanoeMode) {
+    if (typeof value === 'string') {
+      if(Device.isEnumKey(value, NanoeMode))
+        this._actualNanoe = NanoeMode[value]
+    } else {
+      this._actualNanoe = value
+    }
   }
 
   /**
@@ -356,7 +409,7 @@ export class Device {
    * @return {number}
    */
   public get insideTemperature(): number {
-    return this._insideTemperature
+    return this._insideTemperature ?? 0
   }
 
   /**
@@ -372,7 +425,7 @@ export class Device {
    * @return {number}
    */
   public get outTemperature(): number {
-    return this._outTemperature
+    return this._outTemperature ?? 0
   }
 
   /**
@@ -383,4 +436,55 @@ export class Device {
     this._outTemperature = value
   }
 
+  /**
+   * JSON representation. `raw` keeps the internal field names and numeric enum values,
+   * `pretty` uses the property names and enum keys.
+   */
+  toJSON(): Record<string, unknown> {
+    if (this._outputMode === 'raw') {
+      return {
+        ...this,
+        _insideTemperature: this.insideTemperature,
+        _outTemperature: this.outTemperature,
+      }
+    }
+
+    return {
+      guid: this.guid,
+      name: this.name,
+      operate: Device.enumKey(this.operate, Power),
+      operationMode: Device.enumKey(this.operationMode, OperationMode),
+      temperatureSet: this.temperatureSet,
+      fanSpeed: Device.enumKey(this.fanSpeed, FanSpeed),
+      fanAutoMode: Device.enumKey(this.fanAutoMode, FanAutoMode),
+      airSwingLR: Device.enumKey(this.airSwingLR, AirSwingLR),
+      airSwingUD: Device.enumKey(this.airSwingUD, AirSwingUD),
+      ecoMode: Device.enumKey(this.ecoMode, EcoMode),
+      ecoNavi: this.ecoNavi,
+      nanoe: Device.enumKey(this.nanoe, NanoeMode),
+      iAuto: this.iAuto,
+      actualNanoe: Device.enumKey(this.actualNanoe, NanoeMode),
+      airDirection: this.airDirection,
+      ecoFunctionData: this.ecoFunctionData,
+      // undefined (and therefore omitted) if the API sent no value, e.g. in the group list
+      insideTemperature: this._insideTemperature,
+      outTemperature: this._outTemperature,
+    }
+  }
+
+  /** Key of an enum value; values unknown to the enum are returned unchanged. */
+  private static enumKey(value: number, enumType: Record<string, string | number>): string | number {
+    return enumType[value] ?? value
+  }
+
+  /**
+   * Type guard to check if a string is a valid key of a numeric enum.
+   * The numeric reverse mappings (e.g. '1') are not keys.
+   */
+  static isEnumKey<T extends { [key: string]: string | number }>(
+    value: string,
+    enumType: T
+  ): value is Extract<keyof T, string> {
+    return Object.prototype.hasOwnProperty.call(enumType, value) && typeof enumType[value] === 'number'
+  }
 }
