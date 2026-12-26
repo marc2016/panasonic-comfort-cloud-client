@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 - Enum properties of `Device` can also be set with the enum key, e.g. `device.operationMode = 'Heat'` (#19).
 
 ### Fixed
+- `AirSwingLR.RightMid` is now `5` instead of `3`, matching the value the API returns (#21).
 - CLI "Get device" prints the device as JSON.
 - Vulnerable transitive dependency `tmp` removed by updating `@inquirer/prompts` to 8.x (#27, thanks @rafipiccolo).
 
